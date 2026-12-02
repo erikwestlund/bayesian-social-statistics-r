@@ -1,0 +1,398 @@
+---
+title: "The likelihood"
+author:
+  - name: "Erik"
+    email: "ewestlund@jhu.edu"
+    url: "https://erik-westlund.academic.page"
+    affiliations:
+      - name: "Johns Hopkins Bloomberg School of Public Health"
+        department: "Department of Biostatistics"
+        city: "Baltimore"
+        country: "United States"
+date: "2026-12-01"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+    df-print: kable
+execute:
+  echo: true
+  warning: true
+  message: true
+  cache: false
+---
+
+```{r}
+#| label: setup
+#| message: false
+
+library(framework)
+scaffold()
+```
+
+## Five students
+
+```{r}
+#| label: students
+
+els_data <- read_els_data()
+
+# Its own seed, so the same five students come back however the code
+# above this chunk changes
+set.seed(2026)
+five <- els_data |>
+  slice_sample(n = 5) |>
+  mutate(
+    student = row_number(),
+    x = round(parent_ses_z, 2),
+    y = round(adult_ses_z, 2)
+  ) |>
+  select(student, x, y)
+
+five
+```
+
+- Five ELS:2002 students drawn at random, seed 2026, from the
+  `r format(nrow(els_data), big.mark = ",")` with both SES measures.
+- $x$: family SES (`parent_ses_z`). $y$: adult SES (`adult_ses_z`). Both
+  standardized, rounded to 2 decimals.
+
+## Model
+
+$$
+\begin{aligned}
+\text{Adult SES}_i &\sim \text{Normal}(\mu_i, \sigma) \\
+\mu_i &= \alpha + \beta \, \text{Family SES}_i
+\end{aligned}
+$$
+
+## The normal curve
+
+$$
+f(y \mid \mu, \sigma) = \frac{1}{\sigma\sqrt{2\pi}}
+\exp\left( -\frac{(y - \mu)^2}{2\sigma^2} \right)
+$$
+
+## The likelihood
+
+$$
+L(\alpha, \beta, \sigma) = \prod_{i=1}^{n} \frac{1}{\sigma\sqrt{2\pi}}
+\exp\left(
+-\frac{\bigl(\text{Adult SES}_i -
+(\alpha + \beta \, \text{Family SES}_i)\bigr)^2}{2\sigma^2}
+\right)
+$$
+
+## One candidate, by hand
+
+```{r}
+#| label: candidate
+
+alpha <- 0
+beta <- 0.5
+sigma <- 0.75
+```
+
+- Candidate values: $\alpha$ = `r alpha`, $\beta$ = `r beta`,
+  $\sigma$ = `r sigma`.
+
+### Student 1, step by step
+
+```{r}
+#| label: student-1
+
+x1 <- five$x[1]
+y1 <- five$y[1]
+
+mu1 <- alpha + beta * x1
+residual1 <- y1 - mu1
+squared1 <- residual1^2
+twice_variance <- 2 * sigma^2
+scaled1 <- squared1 / twice_variance
+kernel1 <- exp(-scaled1)
+front <- 1 / (sigma * sqrt(2 * pi))
+height1 <- front * kernel1
+
+# Numbers as text for the equations below; negatives after an operator get
+# parentheses
+num <- \(v, d = 4) sprintf("%.*f", d, v)
+par <- \(v, d = 4) ifelse(v < 0, sprintf("(%.*f)", d, v), num(v, d))
+```
+
+Student 1: $x$ = `r x1`, $y$ = `r y1`.
+
+1. Prediction, the center of this student's curve:
+$$
+\mu = \alpha + \beta x = `r alpha` + `r beta` \times `r par(x1, 2)` =
+`r num(mu1, 3)`
+$$
+
+2. Residual:
+$$
+y - \mu = `r y1` - `r par(mu1, 3)` = `r num(residual1, 3)`
+$$
+
+3. Squared residual:
+$$
+(y - \mu)^2 = `r par(residual1, 3)`^2 = `r num(squared1)`
+$$
+
+4. Twice the variance:
+$$
+2\sigma^2 = 2 \times `r sigma`^2 = `r num(twice_variance)`
+$$
+
+5. Squared residual divided by twice the variance:
+$$
+\frac{(y - \mu)^2}{2\sigma^2} =
+\frac{`r num(squared1)`}{`r num(twice_variance)`} = `r num(scaled1)`
+$$
+
+6. Raise $e$ to the negative of that:
+$$
+\exp(-`r num(scaled1)`) = `r num(kernel1)`
+$$
+
+7. Scaling factor, so the area under the curve is 1:
+$$
+\frac{1}{\sigma\sqrt{2\pi}} = \frac{1}{`r sigma` \times `r num(sqrt(2 * pi))`}
+= `r num(front)`
+$$
+
+8. Height of the curve at this student's $y$:
+$$
+f(y \mid \mu, \sigma) = `r num(front)` \times `r num(kernel1)` =
+`r num(height1)`
+$$
+
+```{r}
+#| label: fig-student-1
+#| fig-width: 6
+#| fig-height: 3.5
+
+curve1 <- tibble(
+  adult_ses = seq(mu1 - 3.5 * sigma, mu1 + 3.5 * sigma, length.out = 401)
+) |>
+  mutate(height = front * exp(-(adult_ses - mu1)^2 / twice_variance))
+
+ggplot(curve1, aes(adult_ses, height)) +
+  geom_line() +
+  geom_vline(xintercept = mu1, linetype = "dashed") +
+  annotate(
+    "segment",
+    x = y1,
+    xend = y1,
+    y = 0,
+    yend = height1,
+    colour = "#D55E00"
+  ) +
+  annotate("point", x = y1, y = height1, colour = "#D55E00", size = 2) +
+  labs(x = "Adult SES (SD)", y = "Height of the curve")
+```
+
+- Student 1's normal curve: centered at $\mu$ = `r num(mu1, 3)` (dashed
+  line), with standard deviation $\sigma$ = `r sigma`.
+- Red: student 1's observed adult SES, `r y1`, and the height of the curve
+  there, `r num(height1)`.
+
+### All five students
+
+```{r}
+#| label: heights
+
+heights <- five |>
+  mutate(
+    mu = alpha + beta * x,
+    residual = y - mu,
+    height = 1 / (sigma * sqrt(2 * pi)) *
+      exp(-residual^2 / (2 * sigma^2))
+  )
+
+knitr::kable(
+  heights,
+  digits = c(0, 2, 2, 3, 3, 4),
+  col.names = c("Student", "x", "y", "μ", "Residual", "Height")
+)
+```
+
+```{r}
+#| label: fig-five-students
+#| fig-width: 7
+#| fig-height: 4
+
+# Every student's curve has the same shape, sigma, and differs only in its
+# center, mu. So one curve of the residual, centered at 0, gives every
+# student's height.
+curve0 <- tibble(residual = seq(-3.5 * sigma, 3.5 * sigma, length.out = 401)) |>
+  mutate(height = front * exp(-residual^2 / twice_variance))
+
+# Labels go on the outer side of each point, away from the center
+points <- mutate(
+  heights,
+  label = sprintf("Student %d: %.4f", student, height),
+  label_side = ifelse(residual > 0, -0.1, 1.1)
+)
+
+ggplot(curve0, aes(residual, height)) +
+  geom_line() +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  geom_segment(
+    aes(x = residual, xend = residual, y = 0, yend = height),
+    data = points,
+    colour = "#D55E00"
+  ) +
+  geom_point(data = points, colour = "#D55E00", size = 2) +
+  geom_text(
+    aes(label = label, hjust = label_side),
+    data = points,
+    colour = "#D55E00",
+    size = 3
+  ) +
+  labs(
+    x = "Residual: adult SES minus the line's prediction (SD)",
+    y = "Height of the curve"
+  )
+```
+
+- One normal curve, centered at 0 (dashed line), with standard deviation
+  $\sigma$ = `r sigma`. Each student's curve is this curve shifted to
+  their own $\mu$, so a student's height depends only on their residual.
+- Red: each student's residual and the height of the curve there. These
+  are the five heights in the table.
+
+Likelihood: the product of the five heights.
+
+$$
+L(`r alpha`, `r beta`, `r sigma`) =
+`r paste(sprintf("%.4f", heights$height), collapse = " \\times ")` =
+`r sprintf("%.5f", prod(heights$height))`
+$$
+
+## Log likelihood
+
+```{r}
+#| label: log-heights
+
+log_heights <- log(heights$height)
+log_heights
+```
+
+$$
+\log L(`r alpha`, `r beta`, `r sigma`) =
+`r paste(par(log_heights), collapse = " + ")` =
+`r num(sum(log_heights))`
+$$
+
+$$
+\exp(`r num(sum(log_heights))`) = `r sprintf("%.5f", exp(sum(log_heights)))`
+$$
+
+- The sum of the logs is the log of the product: exponentiating it gives
+  back the likelihood above.
+
+## All students
+
+```{r}
+#| label: all-students
+
+everyone <- els_data |>
+  select(x = parent_ses_z, y = adult_ses_z) |>
+  mutate(
+    mu = alpha + beta * x,
+    residual = y - mu,
+    height = 1 / (sigma * sqrt(2 * pi)) *
+      exp(-residual^2 / (2 * sigma^2))
+  )
+
+prod(everyone$height)
+sum(log(everyone$height))
+```
+
+- Same candidate, $\alpha$ = `r alpha`, $\beta$ = `r beta`,
+  $\sigma$ = `r sigma`, for all
+  `r format(nrow(everyone), big.mark = ",")` students, with unrounded
+  standardized SES.
+- The product of the heights: `r prod(everyone$height)`. It is too small
+  for the computer to store, so it rounds to zero.
+- The sum of the log heights: `r num(sum(log(everyone$height)), 1)`.
+- The maximum likelihood estimate is the combination of $\alpha$, $\beta$,
+  and $\sigma$ with the highest log likelihood. Finding it by brute force
+  means repeating this calculation for every combination.
+
+## Other candidates
+
+```{r}
+#| label: candidates
+
+candidates <- tribble(
+  ~alpha, ~beta, ~sigma,
+  0, 0.5, 0.75,
+  0, 0, 1,
+  0, 0.3, 0.9,
+  0, 1, 0.75,
+  0.5, 0.5, 0.75,
+  0, 0.5, 2,
+  -1, -0.5, 0.5
+)
+
+candidates <- candidates |>
+  rowwise() |>
+  mutate(
+    log_lik = sum(log(
+      1 / (sigma * sqrt(2 * pi)) *
+        exp(-(everyone$y - (alpha + beta * everyone$x))^2 / (2 * sigma^2))
+    ))
+  ) |>
+  ungroup() |>
+  arrange(desc(log_lik))
+
+knitr::kable(
+  candidates,
+  digits = c(2, 2, 2, 1),
+  col.names = c("α", "β", "σ", "Log likelihood")
+)
+```
+
+- Seven candidates, chosen by hand, each scored on all
+  `r format(nrow(everyone), big.mark = ",")` students.
+- Highest: $\alpha$ = `r candidates$alpha[1]`,
+  $\beta$ = `r candidates$beta[1]`, $\sigma$ = `r candidates$sigma[1]`,
+  log likelihood `r num(candidates$log_lik[1], 1)`.
+
+## Least squares
+
+```{r}
+#| label: least-squares
+
+fit <- lm(y ~ x, everyone)
+
+alpha_hat <- coef(fit)[["(Intercept)"]]
+beta_hat <- coef(fit)[["x"]]
+sigma_hat <- sqrt(mean(residuals(fit)^2))
+
+log_lik_hat <- sum(log(
+  1 / (sigma_hat * sqrt(2 * pi)) *
+    exp(-residuals(fit)^2 / (2 * sigma_hat^2))
+))
+
+tibble(
+  alpha = alpha_hat,
+  beta = beta_hat,
+  sigma = sigma_hat,
+  log_lik = log_lik_hat,
+  log_lik_from_lm = as.numeric(logLik(fit))
+)
+```
+
+- Least squares gives the maximum likelihood estimates of $\alpha$ and
+  $\beta$: $\hat\alpha$ = `r num(alpha_hat)`, $\hat\beta$ =
+  `r num(beta_hat)`.
+- The maximum likelihood estimate of $\sigma$:
+  $$
+  \hat\sigma = \sqrt{\frac{1}{n} \sum_{i=1}^{n}
+  \bigl(y_i - (\hat\alpha + \hat\beta x_i)\bigr)^2} = `r num(sigma_hat)`
+  $$
+- Log likelihood at these values: `r num(log_lik_hat, 1)`, higher than every
+  candidate above. `logLik()` gives the same number,
+  `r num(as.numeric(logLik(fit)), 1)`.
