@@ -6,7 +6,7 @@ skills listed below. Edit the sections without regeneration markers freely -
 they won't be overwritten.
 
 
-This project uses public-use data (HSLS:09 and ELS:2002 from NCES). It is a standard Framework project, not a sensitive one. `.gitignore` keeps the NCES files, the cleaned data, and rendered outputs out of git, and says why for each. Never print individual rows; summaries, models, and figures are fine.
+This project uses public-use data (HSLS:09 and ELS:2002 from NCES). It is a standard Framework project, not a sensitive one. `.gitignore` keeps the NCES files, the cleaned data, and rendered outputs out of git, and says why for each.
 
 ## Skills
 
@@ -24,6 +24,7 @@ on a matching task.
 | `cleaning-data` | Use when transforming raw observations into analysis data, including parsing, recoding, joins, reshaping, and missing-value decisions. | `.agents/skills/cleaning-data/SKILL.md` |
 | `git-workflow` | Use when reviewing changes, committing analysis work, resolving merge conflicts, or coordinating branches in a research repository. | `.agents/skills/git-workflow/SKILL.md` |
 | `quarto-documents` | Use when creating or editing Quarto documents, including YAML options, executable cells, cross-references, citations, and rendering for R or Python. | `.agents/skills/quarto-documents/SKILL.md` |
+| `code-style` | Use before writing or editing R code or showing it in a post: 80-character lines, one argument per line when a call does not fit. `Rscript tools/format.R` (Air). | `.agents/skills/code-style/SKILL.md` |
 | `series-post` | Use when starting, building, or finishing a post in the series: build order (R/Stan/Quarto, then the StatsLab section, then the Python and Stata ports), outline notebook style, data conventions, lab matching. | `.agents/skills/series-post/SKILL.md` |
 
 ## Framework Environment <!-- @framework:regenerate -->

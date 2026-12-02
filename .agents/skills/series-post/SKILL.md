@@ -71,6 +71,12 @@ Erik writes the post prose. Any prose that is published (post text, artifact
 titles and descriptions, captions, lab page text) goes through Gemini 4 Neon
 first, at minimum: see "Publishing prose" in AGENTS.md.
 
+### Framework artifacts
+
+- Figures and tables published to Framework for a post get a short title
+  and no description by default. The post's text explains them.
+- Add a description only when Erik asks for one, and keep it to a sentence.
+
 ### Before handing back
 
 - Render with `quarto render notebooks/<part>/<post>.qmd` from the project root.

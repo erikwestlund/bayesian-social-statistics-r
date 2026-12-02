@@ -1,0 +1,5 @@
+# Air formats the R code: https://posit-dev.github.io/air/
+# Run Rscript tools/format.R, which also formats the R chunks in .qmd files.
+[format]
+line-width = 80
+indent-width = 2
