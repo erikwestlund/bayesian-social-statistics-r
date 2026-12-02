@@ -49,11 +49,11 @@ $$
 ```{r}
 #| label: standardize
 
-mobility <- read_mobility()
-mean_sd_table(mobility, w1_ses, w4_ses, parent_ses_z, adult_ses_z)
+els_data <- read_els_data()
+mean_sd_table(els_data, w1_ses, w4_ses, parent_ses_z, adult_ses_z)
 ```
 
-- n = `r format(nrow(mobility), big.mark = ",")` students with both SES
+- n = `r format(nrow(els_data), big.mark = ",")` students with both SES
   measures.
 - `parent_ses_z` (family SES, 2002) and `adult_ses_z` (adult SES, 2012):
   mean 0, SD 1.
@@ -65,9 +65,17 @@ mean_sd_table(mobility, w1_ses, w4_ses, parent_ses_z, adult_ses_z)
 #| fig-width: 6
 #| fig-height: 3
 
-intercept_priors <- c(prior_normal(0, 0.2), prior_normal(0, 0.5), prior_normal(0, 1))
+intercept_priors <- c(
+  prior_normal(0, 0.2),
+  prior_normal(0, 0.5),
+  prior_normal(0, 1)
+)
 
-plot_priors(intercept_priors, x_label = "α, expected adult SES at family SES = 0 (SD)", limits = c(-3, 3))
+plot_priors(
+  intercept_priors,
+  x_label = "α, expected adult SES at family SES = 0 (SD)",
+  limits = c(-3, 3)
+)
 ```
 
 - 95% of each prior:
@@ -82,12 +90,17 @@ plot_priors(intercept_priors, x_label = "α, expected adult SES at family SES = 
 #| fig-width: 6
 #| fig-height: 3
 
-slope_priors <- c(prior_normal(0, 0.5), prior_normal(0, 1))
+slope_priors <- c(
+  prior_normal(0, 0.5),
+  prior_normal(0, 1),
+  prior_normal(0.5, 0.25)
+)
 
 plot_priors(
   slope_priors,
   x_label = "β, expected difference in adult SES per SD of family SES",
-  limits = c(-3, 3), possible = c(-1, 1)
+  limits = c(-3, 3),
+  possible = c(-1, 1)
 )
 ```
 
@@ -97,6 +110,8 @@ plot_priors(
   −1 and 1: `r sprintf("%.2f", prior_share(slope_priors[[1]], -1, 1))`.
 - Normal(0, 1): 95% `r interval_text(slope_priors[[2]])`; share between
   −1 and 1: `r sprintf("%.2f", prior_share(slope_priors[[2]], -1, 1))`.
+- Normal(0.5, 0.25): 95% `r interval_text(slope_priors[[3]])`; share between
+  −1 and 1: `r sprintf("%.2f", prior_share(slope_priors[[3]], -1, 1))`.
 
 ## Residual SD
 
@@ -105,12 +120,17 @@ plot_priors(
 #| fig-width: 6
 #| fig-height: 3
 
-sigma_priors <- c(prior_exponential(1), prior_half_normal(1), prior_half_t(3, 2.5))
+sigma_priors <- c(
+  prior_exponential(1),
+  prior_half_normal(1),
+  prior_half_t(3, 2.5)
+)
 
 plot_priors(
   sigma_priors,
   x_label = "σ, SD of adult SES around the line (SD)",
-  limits = c(0, 4), possible = c(0, 1)
+  limits = c(0, 4),
+  possible = c(0, 1)
 )
 ```
 
@@ -132,8 +152,21 @@ plot_priors(
 #| label: prior-sets
 
 prior_sets <- list(
-  Weaker = prior_set(alpha = prior_normal(0, 1), beta = prior_normal(0, 1), sigma = prior_half_t(3, 2.5)),
-  Stronger = prior_set(alpha = prior_normal(0, 0.2), beta = prior_normal(0, 0.5), sigma = prior_exponential(1))
+  Weaker = prior_set(
+    alpha = prior_normal(0, 1),
+    beta = prior_normal(0, 1),
+    sigma = prior_half_t(3, 2.5)
+  ),
+  Stronger = prior_set(
+    alpha = prior_normal(0, 0.2),
+    beta = prior_normal(0, 0.5),
+    sigma = prior_exponential(1)
+  ),
+  Informed = prior_set(
+    alpha = prior_normal(0, 0.2),
+    beta = prior_normal(0.5, 0.25),
+    sigma = prior_exponential(1)
+  )
 )
 mu <- ~ alpha + beta * parent_ses_z
 
@@ -147,26 +180,58 @@ prior_set_table(prior_sets)
 
 ```{r}
 #| label: fig-prior-lines
-#| fig-width: 8
+#| fig-width: 10
 #| fig-height: 3.5
 
 draws <- draw_priors(prior_sets, n = 4000)
 
-plot_prior_lines(draws, mu, x_label = "Family SES (SD)", y_label = "Expected adult SES (SD)")
+plot_prior_lines(
+  draws,
+  mu,
+  band_scale = "Adult SES Composite",
+  x_label = "Family SES (SD)",
+  y_label = "Expected adult SES (SD)"
+)
 ```
+
+```{r}
+#| label: draws-head
+
+slice_head(draws, n = 3, by = set)
+```
+
+- `draw_priors()`: one row per prior set and draw; one column per parameter,
+  named as in `prior_set()`.
 
 ### Simulated data
 
 ```{r}
 #| label: fig-simulated
 #| fig-width: 10
-#| fig-height: 6
+#| fig-height: 8.5
 
-students <- slice_sample(mobility, n = 200) |> select(parent_ses_z)
+students <- slice_sample(els_data, n = 200) |> select(parent_ses_z)
 simulated <- simulate_outcomes(draws, students, mu)
 
-plot_simulated(simulated, parent_ses_z, x_label = "Family SES (SD)", y_label = "Simulated adult SES (SD)")
+plot_simulated(
+  simulated,
+  parent_ses_z,
+  reference_scale = "Adult SES Composite",
+  x_label = "Family SES (SD)",
+  y_label = "Simulated adult SES (SD)"
+)
 ```
+
+```{r}
+#| label: simulated-head
+
+# Without parent_ses_z and mu: with alpha and beta, mu gives back real
+# students' family SES
+slice_head(select(simulated, -parent_ses_z, -mu), n = 3, by = set)
+```
+
+- `simulate_outcomes()`: one row per draw and student. Also `parent_ses_z`
+  and `mu`, the expected outcome at that draw; `y`: the simulated outcome.
 
 - Family SES: real values for 200 students. Adult SES: simulated.
 
@@ -175,17 +240,30 @@ plot_simulated(simulated, parent_ses_z, x_label = "Family SES (SD)", y_label = "
 ```{r}
 #| label: fig-outcome-sd
 #| fig-width: 7
-#| fig-height: 4
+#| fig-height: 5.5
 
 stats <- simulated_stats(simulated, outcome_sd = sd(y))
 plot_simulated_stats(stats, reference = c(outcome_sd = 1), log_x = TRUE)
 ```
 
 ```{r}
+#| label: stats-head
+
+slice_head(stats, n = 3, by = set)
+```
+
+- `simulated_stats()`: one row per simulated data set; one column per
+  statistic.
+
+```{r}
 #| label: outcome-sd-summary
 
 outcome_sd_summary <- stats |>
-  summarise(median = median(outcome_sd), share_above_2 = mean(outcome_sd > 2), .by = set)
+  summarize(
+    median = median(outcome_sd),
+    share_above_2 = mean(outcome_sd > 2),
+    .by = set
+  )
 outcome_sd_summary |> mutate(across(where(is.numeric), \(x) round(x, 2)))
 ```
 

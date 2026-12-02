@@ -57,7 +57,10 @@ true_slope <- 0.4
 true_sigma <- sqrt(1 - true_slope^2)
 
 truth <- tibble(
-  parameter = factor(c("Intercept", "Slope", "Residual SD"), c("Intercept", "Slope", "Residual SD")),
+  parameter = factor(
+    c("Intercept", "Slope", "Residual SD"),
+    c("Intercept", "Slope", "Residual SD")
+  ),
   value = c(true_intercept, true_slope, true_sigma)
 )
 mutate(truth, value = round(value, 3))
@@ -73,11 +76,18 @@ mutate(truth, value = round(value, 3))
 ```{r}
 #| label: fake-data
 
-mobility <- read_mobility()
+els_data <- read_els_data()
 
-fake <- tibble(parent_ses_z = mobility$parent_ses_z) |>
+fake <- tibble(parent_ses_z = els_data$parent_ses_z) |>
   slice_sample(prop = 1) |>
-  mutate(fake_adult_ses = simulate_regression(parent_ses_z, true_intercept, true_slope, true_sigma))
+  mutate(
+    fake_adult_ses = simulate_regression(
+      parent_ses_z,
+      true_intercept,
+      true_slope,
+      true_sigma
+    )
+  )
 
 fake_ols <- lm(fake_adult_ses ~ parent_ses_z, fake)
 
@@ -105,7 +115,12 @@ fake_subsets <- bind_rows(lapply(seq_along(sizes), \(i) {
 
 ggplot(fake_subsets, aes(parent_ses_z, fake_adult_ses)) +
   geom_point(alpha = 0.15, size = 0.6) +
-  geom_abline(intercept = true_intercept, slope = true_slope, colour = okabe_ito[1], linewidth = 0.8) +
+  geom_abline(
+    intercept = true_intercept,
+    slope = true_slope,
+    colour = okabe_ito[1],
+    linewidth = 0.8
+  ) +
   facet_wrap(~size, nrow = 1) +
   labs(
     x = "Family SES (standardized)",
@@ -127,10 +142,25 @@ ggplot(fake_subsets, aes(parent_ses_z, fake_adult_ses)) +
 #| message: false
 
 model_formula <- fake_adult_ses ~ 0 + Intercept + parent_ses_z
-model_priors <- slope_prior("parent_ses_z", center = 0, sd = 0.5, intercept_sd = 0.2)
-parameters <- c(Intercept = "b_Intercept", Slope = "b_parent_ses_z", `Residual SD` = "sigma")
+model_priors <- slope_prior(
+  "parent_ses_z",
+  center = 0,
+  sd = 0.5,
+  intercept_sd = 0.2
+)
+parameters <- c(
+  Intercept = "b_Intercept",
+  Slope = "b_parent_ses_z",
+  `Residual SD` = "sigma"
+)
 
-recovery <- recovery_sweep(fake, model_formula, model_priors, sizes, parameters) |>
+recovery <- recovery_sweep(
+  fake,
+  model_formula,
+  model_priors,
+  sizes,
+  parameters
+) |>
   left_join(truth, by = "parameter") |>
   mutate(covers = low <= value & value <= high)
 
@@ -139,7 +169,15 @@ recovery |>
     across(c(mean, low, high), \(x) round(x, 3)),
     n = format(n, big.mark = ",")
   ) |>
-  select(n, Parameter = parameter, Truth = value, `Posterior mean` = mean, `2.5%` = low, `97.5%` = high, `Covers truth` = covers)
+  select(
+    n,
+    Parameter = parameter,
+    Truth = value,
+    `Posterior mean` = mean,
+    `2.5%` = low,
+    `97.5%` = high,
+    `Covers truth` = covers
+  )
 ```
 
 ```{r}
@@ -148,7 +186,12 @@ recovery |>
 #| fig-height: 3.5
 
 ggplot(recovery, aes(n, mean)) +
-  geom_hline(aes(yintercept = value), truth, linetype = "dashed", linewidth = 0.4) +
+  geom_hline(
+    aes(yintercept = value),
+    truth,
+    linetype = "dashed",
+    linewidth = 0.4
+  ) +
   geom_errorbar(aes(ymin = low, ymax = high), width = 0.15) +
   geom_point(size = 1.5) +
   facet_wrap(~parameter, nrow = 1, scales = "free_y") +
@@ -186,13 +229,28 @@ width_at <- function(size) slope_at(size)$high - slope_at(size)$low
 #| message: false
 
 slope_priors <- list(
-  "Normal(0, 10)" = slope_prior("parent_ses_z", center = 0, sd = 10, intercept_sd = 0.2),
+  "Normal(0, 10)" = slope_prior(
+    "parent_ses_z",
+    center = 0,
+    sd = 10,
+    intercept_sd = 0.2
+  ),
   "Normal(0, 0.5)" = model_priors,
-  "Normal(0, 0.1)" = slope_prior("parent_ses_z", center = 0, sd = 0.1, intercept_sd = 0.2)
+  "Normal(0, 0.1)" = slope_prior(
+    "parent_ses_z",
+    center = 0,
+    sd = 0.1,
+    intercept_sd = 0.2
+  )
 )
 
 sensitivity <- prior_sweep(
-  fake, fake_adult_ses ~ parent_ses_z, model_formula, "parent_ses_z", slope_priors, sizes
+  fake,
+  fake_adult_ses ~ parent_ses_z,
+  model_formula,
+  "parent_ses_z",
+  slope_priors,
+  sizes
 ) |>
   filter(Fit != "OLS") |>
   mutate(Fit = droplevels(Fit))
@@ -225,7 +283,9 @@ ggplot(sensitivity, aes(n, Estimate)) +
 ```{r}
 #| label: sensitivity-values
 
-sensitivity_at <- function(size, prior) filter(sensitivity, n == size, Fit == prior)$Estimate
+sensitivity_at <- function(size, prior) {
+  filter(sensitivity, n == size, Fit == prior)$Estimate
+}
 
 # The largest gap between the three priors' posterior means at each size
 prior_gap <- function(size) diff(range(filter(sensitivity, n == size)$Estimate))

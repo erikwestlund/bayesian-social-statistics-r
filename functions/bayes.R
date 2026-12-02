@@ -33,7 +33,12 @@ bayes_model <- function(name) {
 }
 
 # The data block for stan/regression.stan. priors = NULL gives flat priors.
-stan_data <- function(data, priors = NULL, prior_only = FALSE, predict = FALSE) {
+stan_data <- function(
+  data,
+  priors = NULL,
+  prior_only = FALSE,
+  predict = FALSE
+) {
   flat <- is.null(priors)
   if (flat) {
     priors <- WEAK
@@ -124,12 +129,21 @@ arrange_plots <- function(plots, ncol, title = NULL) {
     heights <- grid::unit.c(grid::unit(2, "lines"), heights)
   }
   grid::grid.newpage()
-  grid::pushViewport(grid::viewport(layout = grid::grid.layout(nrow + top, ncol, heights = heights)))
+  grid::pushViewport(grid::viewport(
+    layout = grid::grid.layout(nrow + top, ncol, heights = heights)
+  ))
   if (top == 1) {
-    grid::grid.text(title, vp = grid::viewport(layout.pos.row = 1, layout.pos.col = seq_len(ncol)), gp = grid::gpar(fontsize = 13))
+    grid::grid.text(
+      title,
+      vp = grid::viewport(layout.pos.row = 1, layout.pos.col = seq_len(ncol)),
+      gp = grid::gpar(fontsize = 13)
+    )
   }
   for (i in seq_along(plots)) {
-    position <- grid::viewport(layout.pos.row = top + (i - 1) %/% ncol + 1, layout.pos.col = (i - 1) %% ncol + 1)
+    position <- grid::viewport(
+      layout.pos.row = top + (i - 1) %/% ncol + 1,
+      layout.pos.col = (i - 1) %% ncol + 1
+    )
     print(plots[[i]], vp = position)
   }
   invisible(NULL)

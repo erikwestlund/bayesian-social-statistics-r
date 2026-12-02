@@ -9,7 +9,15 @@
 # Add your own setup below.
 
 # Okabe-Ito colors, colorblind-safe, as the default discrete palette
-okabe_ito <- unname(palette.colors(palette = "Okabe-Ito"))[c(6, 2, 4, 7, 3, 8, 5)]
+okabe_ito <- unname(palette.colors(palette = "Okabe-Ito"))[c(
+  6,
+  2,
+  4,
+  7,
+  3,
+  8,
+  5
+)]
 options(ggplot2.discrete.colour = okabe_ito, ggplot2.discrete.fill = okabe_ito)
 
 # The first palette colour for single-series lines, curves, areas,

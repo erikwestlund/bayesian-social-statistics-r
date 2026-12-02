@@ -8,10 +8,10 @@
 # Subtract the mean and divide by the SD
 standardize <- function(x) (x - mean(x)) / sd(x)
 
-# The mobility analysis file: ELS:2002 students with both SES measures, with
+# The analysis file: ELS:2002 students with both SES measures, with
 # family SES (parent_ses_z) and adult SES (adult_ses_z) standardized.
 # els_clean is built by scripts/els/02_clean.R.
-read_mobility <- function() {
+read_els_data <- function() {
   els <- data_read(
     "inputs.final.els_clean",
     col_select = c("student_id", "w1_ses", "w4_ses"),
@@ -19,14 +19,26 @@ read_mobility <- function() {
   )
   els |>
     tidyr::drop_na(w1_ses, w4_ses) |>
-    dplyr::mutate(parent_ses_z = standardize(w1_ses), adult_ses_z = standardize(w4_ses))
+    dplyr::mutate(
+      parent_ses_z = standardize(w1_ses),
+      adult_ses_z = standardize(w4_ses)
+    )
 }
 
 # Fit a brms model with four chains of 1,000 warmup and 1,000 sampling
 # iterations, without progress output. prior = NULL keeps the brms defaults.
 fit_brms <- function(formula, data, prior = NULL, seed = 2026) {
-  brms::brm(formula, data = data, prior = prior, backend = "cmdstanr",
-            chains = 4, cores = 4, seed = seed, refresh = 0, silent = 2)
+  brms::brm(
+    formula,
+    data = data,
+    prior = prior,
+    backend = "cmdstanr",
+    chains = 4,
+    cores = 4,
+    seed = seed,
+    refresh = 0,
+    silent = 2
+  )
 }
 
 # Refit a brms model to new data without recompiling it
@@ -65,8 +77,16 @@ posterior_table <- function(fit, parameters, label = "Posterior") {
 # residual SD
 slope_prior <- function(term, center, sd, intercept_sd = 1, sigma_rate = 1) {
   c(
-    brms::set_prior(sprintf("normal(0, %f)", intercept_sd), class = "b", coef = "Intercept"),
-    brms::set_prior(sprintf("normal(%f, %f)", center, sd), class = "b", coef = term),
+    brms::set_prior(
+      sprintf("normal(0, %f)", intercept_sd),
+      class = "b",
+      coef = "Intercept"
+    ),
+    brms::set_prior(
+      sprintf("normal(%f, %f)", center, sd),
+      class = "b",
+      coef = term
+    ),
     brms::set_prior(sprintf("exponential(%f)", sigma_rate), class = "sigma")
   )
 }
@@ -82,7 +102,11 @@ observations_worth <- function(prior_sd, sigma, x) {
 ols_slope <- function(formula, data, term) {
   fit <- stats::lm(formula, data)
   ci <- stats::confint(fit)[term, ]
-  tibble::tibble(Estimate = stats::coef(fit)[[term]], Low = ci[[1]], High = ci[[2]])
+  tibble::tibble(
+    Estimate = stats::coef(fit)[[term]],
+    Low = ci[[1]],
+    High = ci[[2]]
+  )
 }
 posterior_slope <- function(fit, term) {
   draws <- posterior::as_draws_df(fit)[[paste0("b_", term)]]
@@ -95,13 +119,21 @@ posterior_slope <- function(fit, term) {
 # compiled once and refit with refit_brms(). Returns one row per fit and size.
 prior_sweep <- function(data, ols_formula, brms_formula, term, priors, sizes) {
   rows <- lapply(sizes, \(n) {
-    dplyr::mutate(ols_slope(ols_formula, data[seq_len(n), ], term), Fit = "OLS", n = n)
+    dplyr::mutate(
+      ols_slope(ols_formula, data[seq_len(n), ], term),
+      Fit = "OLS",
+      n = n
+    )
   })
   for (name in names(priors)) {
     model <- fit_brms(brms_formula, data[seq_len(sizes[1]), ], priors[[name]])
     for (n in sizes) {
       model <- refit_brms(model, data[seq_len(n), ])
-      rows[[length(rows) + 1]] <- dplyr::mutate(posterior_slope(model, term), Fit = name, n = n)
+      rows[[length(rows) + 1]] <- dplyr::mutate(
+        posterior_slope(model, term),
+        Fit = name,
+        n = n
+      )
     }
   }
   dplyr::bind_rows(rows) |>
@@ -112,12 +144,24 @@ prior_sweep <- function(data, ols_formula, brms_formula, term, priors, sizes) {
 # residual SD fixed: the log prior plus every observation's log normal
 # density, rescaled so the largest cell is 1. grid has columns intercept and
 # slope.
-grid_posterior <- function(grid, y, x, sigma, slope_center = 0, slope_sd = 0.5, intercept_sd = 1) {
-  log_post <- mapply(\(a, b) {
-    sum(stats::dnorm(y, a + b * x, sigma, log = TRUE)) +
-      stats::dnorm(a, 0, intercept_sd, log = TRUE) +
-      stats::dnorm(b, slope_center, slope_sd, log = TRUE)
-  }, grid$intercept, grid$slope)
+grid_posterior <- function(
+  grid,
+  y,
+  x,
+  sigma,
+  slope_center = 0,
+  slope_sd = 0.5,
+  intercept_sd = 1
+) {
+  log_post <- mapply(
+    \(a, b) {
+      sum(stats::dnorm(y, a + b * x, sigma, log = TRUE)) +
+        stats::dnorm(a, 0, intercept_sd, log = TRUE) +
+        stats::dnorm(b, slope_center, slope_sd, log = TRUE)
+    },
+    grid$intercept,
+    grid$slope
+  )
   dplyr::mutate(grid, density = exp(log_post - max(log_post)))
 }
 
@@ -128,6 +172,13 @@ ols_posterior_table <- function(ols, fit, parameters) {
   ols_part <- ols_table(ols, names(parameters))
   post_part <- posterior_table(fit, parameters)
   table <- cbind(ols_part, post_part)[c(1, 4, 2, 5, 3, 6)]
-  names(table) <- c("OLS estimate", "Posterior mean", "OLS 2.5%", "Posterior 2.5%", "OLS 97.5%", "Posterior 97.5%")
+  names(table) <- c(
+    "OLS estimate",
+    "Posterior mean",
+    "OLS 2.5%",
+    "Posterior 2.5%",
+    "OLS 97.5%",
+    "Posterior 97.5%"
+  )
   table
 }

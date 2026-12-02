@@ -1,0 +1,356 @@
+---
+title: "Priors with a known slope"
+author:
+  - name: "Erik"
+    email: "ewestlund@jhu.edu"
+    url: "https://erik-westlund.academic.page"
+    affiliations:
+      - name: "Johns Hopkins Bloomberg School of Public Health"
+        department: "Department of Biostatistics"
+        city: "Baltimore"
+        country: "United States"
+date: "2026-11-29"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+    df-print: kable
+execute:
+  echo: true
+  warning: true
+  message: true
+  cache: false
+---
+
+```{r}
+#| label: setup
+#| message: false
+
+library(framework)
+scaffold()
+```
+
+## Model
+
+$$
+\begin{aligned}
+\text{Adult SES}_i &\sim \text{Normal}(\mu_i, \sigma) \\
+\mu_i &= \alpha + \beta\,\text{Family SES}_i
+\end{aligned}
+$$
+
+- The model from the priors notebook.
+- Family SES: the real values. Adult SES: simulated from known $\alpha$,
+  $\beta$, and $\sigma$. The real outcome is not used.
+
+## Simulated data
+
+```{r}
+#| label: truth
+
+els_data <- read_els_data() |> select(parent_ses_z)
+
+true_slopes <- c(0, 0.33, 0.66)
+truth_for <- function(slope) {
+  c(alpha = 0, beta = slope, sigma = sqrt(1 - slope^2))
+}
+
+tibble(
+  `True slope` = true_slopes,
+  `Residual SD` = round(sqrt(1 - true_slopes^2), 3)
+)
+```
+
+- True slopes: 0, 0.33, 0.66. With both variables standardized, the slope is
+  the correlation.
+- Intercept 0: both variables have mean 0.
+- Residual SD $\sqrt{1 - \beta^2}$: simulated adult SES then has SD 1.
+- Sample sizes: the first $n$ students in a seeded random order. A larger
+  sample keeps the smaller one's students and adds more.
+- The three true slopes share the same students and the same noise draws.
+
+```{r}
+#| label: simulation-setup
+
+mu <- ~ alpha + beta * parent_ses_z
+parameters <- c(alpha = "b_Intercept", beta = "b_parent_ses_z", sigma = "sigma")
+sizes <- c(1, 5, 10, 25, 50, 100, 250, 1000, nrow(els_data))
+
+simulate <- simulator(mu, outcome = "adult_ses_sim")
+fit <- brms_fitter(
+  adult_ses_sim ~ 0 + Intercept + parent_ses_z,
+  parameters,
+  chains = 4,
+  cores = 4
+)
+```
+
+- `simulator()`: draws adult SES from `mu` at the true values.
+- `brms_fitter()`: fits the model in brms. Each prior set compiles once.
+- `0 + Intercept`: the intercept is an ordinary coefficient, so its prior
+  applies to $\alpha$ as written.
+
+## Prior sets
+
+```{r}
+#| label: prior-sets
+
+prior_sets <- list(
+  Flat = NULL,
+  Weaker = prior_set(
+    alpha = prior_normal(0, 1),
+    beta = prior_normal(0, 1),
+    sigma = prior_half_t(3, 2.5)
+  ),
+  Stronger = prior_set(
+    alpha = prior_normal(0, 0.2),
+    beta = prior_normal(0, 0.5),
+    sigma = prior_exponential(1)
+  ),
+  Informed = prior_set(
+    alpha = prior_normal(0, 0.2),
+    beta = prior_normal(0.5, 0.25),
+    sigma = prior_exponential(1)
+  )
+)
+
+prior_set_table(prior_sets[-1])
+```
+
+- Weaker, Stronger, Informed: the sets from the priors notebook.
+- Flat: brms defaults. Flat on $\alpha$ and $\beta$; Half-t(3, 0, 2.5) on
+  $\sigma$.
+- Flat needs at least 3 students. With fewer, the posterior is not defined.
+
+## One simulated study
+
+```{r}
+#| label: one-study
+#| message: false
+#| warning: false
+
+one_study <- lapply(true_slopes, \(slope) {
+  simulate_recovery(
+    els_data,
+    simulate = simulate,
+    fit = fit,
+    truth = truth_for(slope),
+    parameters = parameters,
+    prior_sets = prior_sets,
+    sizes = sizes,
+    min_n = c(Flat = 3)
+  )
+}) |>
+  bind_rows()
+```
+
+- One simulated data set per true slope. Each prior set fits the first $n$
+  students at each size.
+
+```{r}
+#| label: one-study-head
+
+slice_head(one_study, n = 3, by = set)
+```
+
+- `simulate_recovery()`: one row per data set (`rep`), prior set, sample
+  size, and parameter.
+- `error`: posterior mean minus truth. `rmse`: from the posterior draws.
+  `covered`: the 95% interval holds the truth.
+
+### Error: posterior mean minus truth
+
+```{r}
+#| label: one-study-error
+#| output: asis
+
+for (slope in true_slopes) {
+  one_study |>
+    filter(parameter == "beta", truth == slope) |>
+    recovery_table("beta") |>
+    knitr::kable(caption = paste("True slope", slope)) |>
+    print()
+  cat("\n")
+}
+```
+
+```{r}
+#| label: fig-one-study
+#| fig-width: 10
+#| fig-height: 3.5
+
+plot_recovery(one_study, "beta", y_label = "Slope") +
+  facet_wrap(~truth, labeller = label_both)
+```
+
+```{r}
+#| label: one-study-values
+
+beta_one <- filter(one_study, parameter == "beta")
+error_at <- function(size, slope, prior) {
+  filter(beta_one, n == size, truth == slope, set == prior)$error
+}
+```
+
+- One data set: each error is one study's miss, not bias.
+- n = 10, true slope 0.33: Flat
+  `r sprintf("%+.3f", error_at(10, 0.33, "Flat"))`; Stronger
+  `r sprintf("%+.3f", error_at(10, 0.33, "Stronger"))`; Informed
+  `r sprintf("%+.3f", error_at(10, 0.33, "Informed"))`.
+- n = `r format(nrow(els_data), big.mark = ",")`: every prior within
+  `r sprintf("%.3f", max(abs(filter(beta_one, n == nrow(els_data))$error)))`
+  of the truth.
+
+## Many simulated studies
+
+```{r}
+#| label: many-studies
+#| message: false
+#| warning: false
+
+reps <- 100
+
+many_studies <- lapply(true_slopes, \(slope) {
+  simulate_recovery(
+    els_data,
+    simulate = simulate,
+    fit = fit,
+    truth = truth_for(slope),
+    parameters = parameters,
+    prior_sets = prior_sets,
+    sizes = sizes,
+    reps = reps,
+    min_n = c(Flat = 3),
+    cores = 7,
+    file = sprintf("outputs/models/known-slope-%s.rds", slope)
+  )
+}) |>
+  bind_rows()
+
+summary <- summarize_recovery(many_studies)
+```
+
+```{r}
+#| label: summary-head
+
+slice_head(summary, n = 3, by = set)
+```
+
+- `r reps` simulated data sets per true slope, each with its own students
+  and noise. One seed for the whole run.
+- Cached in `outputs/models/`. Delete the files to rerun.
+- Bias: mean error over the data sets. Its Monte Carlo SE (MCSE) shows how
+  much of it is simulation noise.
+- RMSE: root mean squared error of the posterior mean. It counts both bias
+  and spread.
+- Coverage: share of 95% intervals that hold the true slope.
+
+### Bias
+
+```{r}
+#| label: many-bias
+#| output: asis
+
+for (slope in true_slopes) {
+  summary |>
+    filter(parameter == "beta", truth == slope) |>
+    mutate(text = sprintf("%+.3f (%.3f)", bias, bias_mcse)) |>
+    recovery_table("beta", value = "text") |>
+    knitr::kable(caption = paste("True slope", slope, "— bias (MCSE)")) |>
+    print()
+  cat("\n")
+}
+```
+
+```{r}
+#| label: fig-many-bias
+#| fig-width: 10
+#| fig-height: 3.5
+
+plot_recovery(many_studies, "beta", show = "bias") +
+  facet_wrap(~truth, labeller = label_both)
+```
+
+### RMSE
+
+```{r}
+#| label: many-rmse
+#| output: asis
+
+for (slope in true_slopes) {
+  summary |>
+    filter(parameter == "beta", truth == slope) |>
+    recovery_table("beta", value = "rmse") |>
+    knitr::kable(caption = paste("True slope", slope, "— RMSE")) |>
+    print()
+  cat("\n")
+}
+```
+
+```{r}
+#| label: fig-many-rmse
+#| fig-width: 10
+#| fig-height: 3.5
+
+plot_recovery(many_studies, "beta", show = "rmse") +
+  facet_wrap(~truth, labeller = label_both)
+```
+
+### Coverage
+
+```{r}
+#| label: many-coverage
+#| output: asis
+
+for (slope in true_slopes) {
+  summary |>
+    filter(parameter == "beta", truth == slope) |>
+    recovery_table("beta", value = "coverage", digits = 2) |>
+    knitr::kable(caption = paste("True slope", slope, "— coverage")) |>
+    print()
+  cat("\n")
+}
+```
+
+```{r}
+#| label: many-values
+
+beta_many <- filter(summary, parameter == "beta")
+value_at <- function(column, size, slope, prior) {
+  filter(beta_many, n == size, truth == slope, set == prior)[[column]]
+}
+```
+
+- Flat: bias within about 2 MCSE of 0 at every size.
+- Stronger: pulls toward 0. Bias at n = 10 grows with the true slope:
+  `r sprintf("%+.3f", value_at("bias", 10, 0, "Stronger"))` at 0,
+  `r sprintf("%+.3f", value_at("bias", 10, 0.33, "Stronger"))` at 0.33,
+  `r sprintf("%+.3f", value_at("bias", 10, 0.66, "Stronger"))` at 0.66.
+- Informed: pulls toward 0.5. Bias at n = 10:
+  `r sprintf("%+.3f", value_at("bias", 10, 0, "Informed"))` at 0,
+  `r sprintf("%+.3f", value_at("bias", 10, 0.33, "Informed"))` at 0.33,
+  `r sprintf("%+.3f", value_at("bias", 10, 0.66, "Informed"))` at 0.66.
+- RMSE at n = 10, true slope 0.33: Flat
+  `r sprintf("%.3f", value_at("rmse", 10, 0.33, "Flat"))`; Stronger
+  `r sprintf("%.3f", value_at("rmse", 10, 0.33, "Stronger"))`; Informed
+  `r sprintf("%.3f", value_at("rmse", 10, 0.33, "Informed"))`.
+- RMSE at n = 10, true slope 0: Flat
+  `r sprintf("%.3f", value_at("rmse", 10, 0, "Flat"))`; Informed
+  `r sprintf("%.3f", value_at("rmse", 10, 0, "Informed"))`.
+- Coverage, Informed, true slope 0:
+  `r sprintf("%.2f", value_at("coverage", 10, 0, "Informed"))` at n = 10;
+  `r sprintf("%.2f", value_at("coverage", 100, 0, "Informed"))` at 100.
+  Flat: `r sprintf("%.2f", value_at("coverage", 10, 0, "Flat"))` at 10.
+- n = 1,000 and up: bias, RMSE, and coverage nearly the same for every
+  prior.
+
+## Summary
+
+- Known truth: the error of each estimate is visible.
+- One study: errors at small $n$ are large under every prior.
+- Many studies: a prior adds bias toward its center and lowers RMSE at
+  small $n$ when the truth is near that center. Far from it, intervals
+  miss the truth more often.
+- By n = 1,000 the prior no longer matters.
+- Next: the same model on the real outcome.
