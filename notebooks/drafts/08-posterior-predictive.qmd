@@ -45,7 +45,15 @@ library(framework)
 scaffold() # sources functions/bayes.R
 
 theme_set(theme_minimal(base_size = 11))
-okabe_ito <- unname(palette.colors(palette = "Okabe-Ito"))[c(6, 2, 4, 7, 3, 8, 5)]
+okabe_ito <- unname(palette.colors(palette = "Okabe-Ito"))[c(
+  6,
+  2,
+  4,
+  7,
+  3,
+  8,
+  5
+)]
 options(ggplot2.discrete.colour = okabe_ito, ggplot2.discrete.fill = okabe_ito)
 
 clean <- data_read(
@@ -123,7 +131,13 @@ overlay <- function(y, y_rep, title) {
     value = as.vector(t(y_rep[1:50, ]))
   )
   ggplot() +
-    geom_density(aes(value, group = replication), replications, colour = okabe_ito[1], alpha = 0.15, linewidth = 0.3) +
+    geom_density(
+      aes(value, group = replication),
+      replications,
+      colour = okabe_ito[1],
+      alpha = 0.15,
+      linewidth = 0.3
+    ) +
     geom_density(aes(y), tibble(y = y), colour = "black", linewidth = 1) +
     labs(x = "Follow-up math score", y = "Density", title = title)
 }
@@ -144,9 +158,17 @@ replications out of the fit.
 fake <- simulate(500, 50.4, c(0.7, 1.8), 6.6)
 fake_fit <- bayes_sample(regression, stan_data(fake, WEAK, predict = TRUE))
 fake_rep <- unclass(posterior::as_draws_matrix(fake_fit$draws("y_rep")))
-cat(sprintf("y_rep: %s draws by %d students\n", format(nrow(fake_rep), big.mark = ","), ncol(fake_rep)))
+cat(sprintf(
+  "y_rep: %s draws by %d students\n",
+  format(nrow(fake_rep), big.mark = ","),
+  ncol(fake_rep)
+))
 
-print(overlay(fake$w2_math, fake_rep, "Simulated data (black) and 50 replications (blue)"))
+print(overlay(
+  fake$w2_math,
+  fake_rep,
+  "Simulated data (black) and 50 replications (blue)"
+))
 # Every 4th draw: 1,000 replications spread evenly over the four chains
 round(check(fake$w2_math, fake_rep[seq(1, nrow(fake_rep), by = 4), ]), 3)
 ```
@@ -176,7 +198,11 @@ y <- hsls$w2_math
 chosen <- slice_sample(hsls_draws, n = 400)
 mu <- chosen$alpha + as.matrix(chosen[c("beta[1]", "beta[2]")]) %*% t(x)
 y_rep <- mu + chosen$sigma * matrix(rnorm(length(mu)), nrow(mu))
-cat(sprintf("y_rep: %d draws by %s students\n", nrow(y_rep), format(ncol(y_rep), big.mark = ",")))
+cat(sprintf(
+  "y_rep: %d draws by %s students\n",
+  nrow(y_rep),
+  format(ncol(y_rep), big.mark = ",")
+))
 
 overlay(y, y_rep, "HSLS:09 follow-up scores (black) and 50 replications (blue)")
 ```
@@ -218,7 +244,12 @@ follow-up score within each group with the same SD in the replications.
 #| fig-width: 7
 #| fig-height: 4
 
-deciles <- cut(hsls$w1_math, quantile(hsls$w1_math, 0:10 / 10), include.lowest = TRUE, labels = FALSE)
+deciles <- cut(
+  hsls$w1_math,
+  quantile(hsls$w1_math, 0:10 / 10),
+  include.lowest = TRUE,
+  labels = FALSE
+)
 observed_sd <- tapply(y, deciles, sd)
 replicated_sd <- t(apply(y_rep, 1, \(rep) tapply(rep, deciles, sd)))
 middle <- tapply(hsls$w1_math, deciles, median)
@@ -233,7 +264,10 @@ spread <- tibble(
 )
 print(
   ggplot(spread, aes(`Median base-year score`)) +
-    geom_ribbon(aes(ymin = low, ymax = high, fill = "Replications, central 90%"), alpha = 0.4) +
+    geom_ribbon(
+      aes(ymin = low, ymax = high, fill = "Replications, central 90%"),
+      alpha = 0.4
+    ) +
     geom_line(aes(y = `Observed SD`, colour = "Observed")) +
     geom_point(aes(y = `Observed SD`, colour = "Observed")) +
     scale_colour_manual(values = "black") +
@@ -280,7 +314,8 @@ race <- factor(race)
 # Each replication's group means: the replications times a matrix that
 # averages the students in each group
 counts <- table(race)
-averaging <- outer(as.integer(race), seq_along(levels(race)), "==") / rep(as.vector(counts), each = length(race))
+averaging <- outer(as.integer(race), seq_along(levels(race)), "==") /
+  rep(as.vector(counts), each = length(race))
 replicated_mean <- y_rep %*% averaging
 observed_mean <- as.vector(y %*% averaging)
 
@@ -302,15 +337,33 @@ mutate(groups, across(where(is.double), \(x) round(x, 2)))
 #| fig-height: 4.5
 
 groups |>
-  mutate(label = fct_rev(fct_inorder(sprintf("%s (n = %s)", Group, format(Students, big.mark = ","))))) |>
+  mutate(
+    label = fct_rev(fct_inorder(sprintf(
+      "%s (n = %s)",
+      Group,
+      format(Students, big.mark = ",")
+    )))
+  ) |>
   ggplot(aes(y = label)) +
   geom_segment(
-    aes(x = `Replicated, 5%`, xend = `Replicated, 95%`, colour = "Replications, central 90%"),
-    linewidth = 4, alpha = 0.4
+    aes(
+      x = `Replicated, 5%`,
+      xend = `Replicated, 95%`,
+      colour = "Replications, central 90%"
+    ),
+    linewidth = 4,
+    alpha = 0.4
   ) +
   geom_point(aes(x = `Observed mean`, colour = "Observed")) +
-  scale_colour_manual(values = c("Replications, central 90%" = okabe_ito[1], "Observed" = "black")) +
-  labs(x = "Mean follow-up math score", y = NULL, colour = NULL, title = "Group means: observed and replicated") +
+  scale_colour_manual(
+    values = c("Replications, central 90%" = okabe_ito[1], "Observed" = "black")
+  ) +
+  labs(
+    x = "Mean follow-up math score",
+    y = NULL,
+    colour = NULL,
+    title = "Group means: observed and replicated"
+  ) +
   theme(legend.position = "bottom", axis.text.y = element_text(size = 8))
 ```
 
@@ -343,10 +396,14 @@ base-year score of 50 and SES of 0, the cell compares two intervals:
 
 expected <- hsls_draws$alpha
 predicted <- expected + hsls_draws$sigma * rnorm(length(expected))
-round(data.frame(
-  rbind(interval(expected, 0.9), interval(predicted, 0.9)),
-  row.names = c("Expected score, average student", "Score of one student")
-) |> setNames(c("5%", "95%")), 2)
+round(
+  data.frame(
+    rbind(interval(expected, 0.9), interval(predicted, 0.9)),
+    row.names = c("Expected score, average student", "Score of one student")
+  ) |>
+    setNames(c("5%", "95%")),
+  2
+)
 ```
 
 The expected score is known to within a fraction of a point. One student's

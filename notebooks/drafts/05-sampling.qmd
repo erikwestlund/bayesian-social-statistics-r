@@ -43,7 +43,15 @@ library(framework)
 scaffold() # sources functions/bayes.R
 
 theme_set(theme_minimal(base_size = 11))
-okabe_ito <- unname(palette.colors(palette = "Okabe-Ito"))[c(6, 2, 4, 7, 3, 8, 5)]
+okabe_ito <- unname(palette.colors(palette = "Okabe-Ito"))[c(
+  6,
+  2,
+  4,
+  7,
+  3,
+  8,
+  5
+)]
 options(ggplot2.discrete.colour = okabe_ito, ggplot2.discrete.fill = okabe_ito)
 
 clean <- data_read(
@@ -89,7 +97,11 @@ describe <- function(data) {
     scalar <- is.null(dim(value)) && length(value) == 1
     data.frame(
       Type = if (is.integer(value)) "integer" else "real",
-      Shape = if (scalar) "scalar" else paste(dim(value) %||% length(value), collapse = " x "),
+      Shape = if (scalar) {
+        "scalar"
+      } else {
+        paste(dim(value) %||% length(value), collapse = " x ")
+      },
       Value = if (scalar) {
         format(value)
       } else if (length(value) <= 2) {
@@ -124,8 +136,14 @@ discarded, to show the adaptation.
 
 start <- Sys.time()
 fake_fit <- bayes_sample(regression, fake_data, save_warmup = TRUE)
-cat(sprintf("Sampling took %.1f seconds\n", as.numeric(difftime(Sys.time(), start, units = "secs"))))
-cat(sprintf("Output files: %d CSV files, one per chain\n", length(fake_fit$output_files())))
+cat(sprintf(
+  "Sampling took %.1f seconds\n",
+  as.numeric(difftime(Sys.time(), start, units = "secs"))
+))
+cat(sprintf(
+  "Output files: %d CSV files, one per chain\n",
+  length(fake_fit$output_files())
+))
 ```
 
 ## Draws out
@@ -150,20 +168,32 @@ parameters and generated quantities.
 # cmdstanr returns the sampler columns and the parameters separately. Bound
 # side by side, they hold the same columns as the CSV files.
 all_draws <- function(fit, inc_warmup = FALSE) {
-  sampler <- posterior::as_draws_df(fit$sampler_diagnostics(inc_warmup = inc_warmup))
+  sampler <- posterior::as_draws_df(fit$sampler_diagnostics(
+    inc_warmup = inc_warmup
+  ))
   parameters <- posterior::as_draws_df(fit$draws(inc_warmup = inc_warmup))
   tibble(
     chain__ = sampler$.chain,
     iter__ = sampler$.iteration,
     draw__ = sampler$.draw,
     lp__ = parameters$lp__,
-    !!!as.list(as.data.frame(sampler)[fit$sampler_diagnostics() |> posterior::variables()]),
-    !!!as.list(as.data.frame(parameters)[c("alpha", "beta[1]", "beta[2]", "sigma")])
+    !!!as.list(as.data.frame(sampler)[
+      fit$sampler_diagnostics() |> posterior::variables()
+    ]),
+    !!!as.list(as.data.frame(parameters)[c(
+      "alpha",
+      "beta[1]",
+      "beta[2]",
+      "sigma"
+    )])
   )
 }
 
 fake_draws <- all_draws(fake_fit)
-cat(sprintf("%s rows: 4 chains of 1,000 draws\n", format(nrow(fake_draws), big.mark = ",")))
+cat(sprintf(
+  "%s rows: 4 chains of 1,000 draws\n",
+  format(nrow(fake_draws), big.mark = ",")
+))
 fake_draws |>
   head(5) |>
   mutate(across(where(is.double), \(x) round(x, 3)))
@@ -177,7 +207,11 @@ fake_draws |>
 array <- fake_fit$draws()
 cat("Array dimensions:", paste(dim(array), collapse = " x "), "\n")
 cat("Columns:", paste(posterior::variables(array), collapse = ", "), "\n")
-cat("Sampler columns:", paste(posterior::variables(fake_fit$sampler_diagnostics()), collapse = ", "), "\n")
+cat(
+  "Sampler columns:",
+  paste(posterior::variables(fake_fit$sampler_diagnostics()), collapse = ", "),
+  "\n"
+)
 ```
 
 ## Warmup
@@ -200,8 +234,17 @@ ses_panel <- ggplot(with_warmup, aes(iter__, `beta[2]`, colour = Chain)) +
   geom_line(linewidth = 0.25) +
   geom_vline(xintercept = 1000, linetype = "dashed") +
   geom_hline(yintercept = truth$beta[2]) +
-  labs(x = "Iteration", y = "SES slope", colour = NULL, title = "SES slope, warmup and sampling (solid line: true value)") +
-  theme(legend.position = "inside", legend.position.inside = c(0.98, 0.98), legend.justification = c(1, 1))
+  labs(
+    x = "Iteration",
+    y = "SES slope",
+    colour = NULL,
+    title = "SES slope, warmup and sampling (solid line: true value)"
+  ) +
+  theme(
+    legend.position = "inside",
+    legend.position.inside = c(0.98, 0.98),
+    legend.justification = c(1, 1)
+  )
 
 step_panel <- ggplot(with_warmup, aes(iter__, stepsize__, colour = Chain)) +
   geom_line(linewidth = 0.4, show.legend = FALSE) +
@@ -253,7 +296,10 @@ describe(hsls_data)
 
 start <- Sys.time()
 hsls_fit <- bayes_sample(regression, hsls_data)
-cat(sprintf("Sampling took %.1f seconds\n", as.numeric(difftime(Sys.time(), start, units = "secs"))))
+cat(sprintf(
+  "Sampling took %.1f seconds\n",
+  as.numeric(difftime(Sys.time(), start, units = "secs"))
+))
 ```
 
 ```{r}
@@ -275,7 +321,11 @@ settings <- list(
   iter_sampling = 1000
 )
 save_model(settings, "hsls_regression_settings")
-cat(sprintf("Saved %s draws to %s\n", format(nrow(hsls_draws), big.mark = ","), saved))
+cat(sprintf(
+  "Saved %s draws to %s\n",
+  format(nrow(hsls_draws), big.mark = ","),
+  saved
+))
 print(jsonlite::toJSON(settings, pretty = TRUE, auto_unbox = TRUE, digits = NA))
 ```
 
@@ -292,7 +342,10 @@ hsls_draws |>
   labs(
     x = NULL,
     y = "Draws",
-    title = sprintf("Marginal posterior draws, HSLS:09 (n = %s, 4,000 draws)", format(nrow(hsls), big.mark = ","))
+    title = sprintf(
+      "Marginal posterior draws, HSLS:09 (n = %s, 4,000 draws)",
+      format(nrow(hsls), big.mark = ",")
+    )
   )
 ```
 

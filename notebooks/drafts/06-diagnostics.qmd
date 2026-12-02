@@ -46,7 +46,15 @@ library(framework)
 scaffold() # sources functions/bayes.R
 
 theme_set(theme_minimal(base_size = 11))
-okabe_ito <- unname(palette.colors(palette = "Okabe-Ito"))[c(6, 2, 4, 7, 3, 8, 5)]
+okabe_ito <- unname(palette.colors(palette = "Okabe-Ito"))[c(
+  6,
+  2,
+  4,
+  7,
+  3,
+  8,
+  5
+)]
 options(ggplot2.discrete.colour = okabe_ito, ggplot2.discrete.fill = okabe_ito)
 
 clean <- data_read(
@@ -101,7 +109,11 @@ summary_table <- function(fit, variables = NULL) {
     ESS_tail = posterior::ess_tail,
     R_hat = posterior::rhat
   )
-  table <- data.frame(summary[-1], row.names = summary$variable, check.names = FALSE)
+  table <- data.frame(
+    summary[-1],
+    row.names = summary$variable,
+    check.names = FALSE
+  )
   names(table)[names(table) %in% c("q5", "q50", "q95")] <- c("5%", "50%", "95%")
   table
 }
@@ -142,7 +154,11 @@ sampler_checks <- function(fit, max_depth = 10) {
       `E-BFMI` = sum(diff(energy__)^2) / sum((energy__ - mean(energy__))^2),
       `Mean steps per iteration` = mean(n_leapfrog__)
     )
-  data.frame(round(checks[-1], 2), row.names = paste("Chain", checks$chain), check.names = FALSE)
+  data.frame(
+    round(checks[-1], 2),
+    row.names = paste("Chain", checks$chain),
+    check.names = FALSE
+  )
 }
 
 sampler_totals <- function(fit, max_depth = 10) {
@@ -196,15 +212,27 @@ trace_and_rank <- function(fit, names, title) {
       complete(chain, bin = 1:20, fill = list(n = 0))
     traces[[name]] <- ggplot(one, aes(iteration, value, colour = chain)) +
       geom_line(linewidth = 0.2, alpha = 0.8, show.legend = FALSE) +
-      labs(x = "Iteration", y = if (name == names[1]) "Draw" else NULL, title = name)
+      labs(
+        x = "Iteration",
+        y = if (name == names[1]) "Draw" else NULL,
+        title = name
+      )
     rank_plots[[name]] <- ggplot(counts, aes(breaks[bin], n, colour = chain)) +
-      geom_step(direction = "hv", linewidth = 0.5, show.legend = name == names[length(names)]) +
+      geom_step(
+        direction = "hv",
+        linewidth = 0.5,
+        show.legend = name == names[length(names)]
+      ) +
       labs(
         x = "Rank of draw, all chains pooled",
         y = if (name == names[1]) "Draws per bin" else NULL,
         colour = NULL
       ) +
-      theme(legend.position = "inside", legend.position.inside = c(1, 0), legend.justification = c(1, 0))
+      theme(
+        legend.position = "inside",
+        legend.position.inside = c(1, 0),
+        legend.justification = c(1, 0)
+      )
   }
   arrange_plots(c(traces, rank_plots), ncol = length(names), title = title)
 }
@@ -215,7 +243,11 @@ trace_and_rank <- function(fit, names, title) {
 #| fig-width: 13.6
 #| fig-height: 5.5
 
-trace_and_rank(fit, parameters, "Trace plots (top) and rank plots (bottom), HSLS:09 regression")
+trace_and_rank(
+  fit,
+  parameters,
+  "Trace plots (top) and rank plots (bottom), HSLS:09 regression"
+)
 ```
 
 All four parameters pass: R-hat is 1.00, bulk and tail ESS are in the
@@ -236,7 +268,12 @@ on the intercept assumes centering.
 #| label: short
 
 uncentered <- mutate(hsls, w1_math_c = w1_math)
-short <- bayes_sample(regression, stan_data(uncentered), iter_warmup = 50, iter_sampling = 50)
+short <- bayes_sample(
+  regression,
+  stan_data(uncentered),
+  iter_warmup = 50,
+  iter_sampling = 50
+)
 round(summary_table(short, parameters), 3)
 ```
 
@@ -245,7 +282,11 @@ round(summary_table(short, parameters), 3)
 #| fig-width: 13.6
 #| fig-height: 5.5
 
-trace_and_rank(short, parameters, "Too few iterations and an uncentered predictor")
+trace_and_rank(
+  short,
+  parameters,
+  "Too few iterations and an uncentered predictor"
+)
 ```
 
 ```{r}
@@ -256,11 +297,17 @@ trace_and_rank(short, parameters, "Too few iterations and an uncentered predicto
 # intercept is the expected score at a base-year score of 0, alpha - 50 * beta[1].
 good <- draws(fit)
 data.frame(
-  `Posterior correlation` = round(c(
-    cor(good$alpha, good[["beta[1]"]]),
-    cor(good$alpha - 50 * good[["beta[1]"]], good[["beta[1]"]])
-  ), 3),
-  row.names = c("Centered: alpha and beta[1]", "Uncentered: alpha - 50 beta[1] and beta[1]"),
+  `Posterior correlation` = round(
+    c(
+      cor(good$alpha, good[["beta[1]"]]),
+      cor(good$alpha - 50 * good[["beta[1]"]], good[["beta[1]"]])
+    ),
+    3
+  ),
+  row.names = c(
+    "Centered: alpha and beta[1]",
+    "Uncentered: alpha - 50 beta[1] and beta[1]"
+  ),
   check.names = FALSE
 )
 ```
@@ -307,20 +354,30 @@ LOCALE <- c("1" = "City", "2" = "Suburb", "3" = "Town", "4" = "Rural")
 CONTROL <- c("1" = "Public", "0" = "Private")
 
 hsls <- hsls |>
-  mutate(context = paste(
-    REGION[as.character(school_w1_region)],
-    LOCALE[as.character(school_w1_locale)],
-    CONTROL[as.character(school_w1_public)],
-    sep = ", "
-  ))
+  mutate(
+    context = paste(
+      REGION[as.character(school_w1_region)],
+      LOCALE[as.character(school_w1_locale)],
+      CONTROL[as.character(school_w1_public)],
+      sep = ", "
+    )
+  )
 contexts <- sort(unique(hsls$context), method = "radix")
 hsls$group <- match(hsls$context, contexts)
 
 group_data <- function(data, centered) {
   regression_data <- stan_data(data, WEAK)
   c(
-    regression_data[setdiff(names(regression_data), c("prior", "prior_only", "predict"))],
-    list(J = length(contexts), group = data$group, tau_rate = 0.5, centered = as.integer(centered))
+    regression_data[setdiff(
+      names(regression_data),
+      c("prior", "prior_only", "predict")
+    )],
+    list(
+      J = length(contexts),
+      group = data$group,
+      tau_rate = 0.5,
+      centered = as.integer(centered)
+    )
   )
 }
 
@@ -370,17 +427,31 @@ funnel <- bind_rows(lapply(names(few_fits), \(name) {
     form = name,
     a1 = as.vector(f$draws(sampled[[name]])),
     log_tau = log(as.vector(f$draws("tau"))),
-    divergent = as.vector(f$sampler_diagnostics()[, , "divergent__"]) == 1
+    divergent = as.vector(f$sampler_diagnostics()[,, "divergent__"]) == 1
   )
 })) |>
-  mutate(form = sprintf("%s: %d divergent transitions", form, sum(divergent)), .by = form) |>
+  mutate(
+    form = sprintf("%s: %d divergent transitions", form, sum(divergent)),
+    .by = form
+  ) |>
   mutate(form = factor(form, unique(form)))
 
 ggplot(funnel, aes(a1, log_tau)) +
-  geom_point(aes(colour = "Draw"), data = filter(funnel, !divergent), size = 0.4, alpha = 0.3) +
-  geom_point(aes(colour = "Divergent transition"), data = filter(funnel, divergent), size = 1.2) +
+  geom_point(
+    aes(colour = "Draw"),
+    data = filter(funnel, !divergent),
+    size = 0.4,
+    alpha = 0.3
+  ) +
+  geom_point(
+    aes(colour = "Divergent transition"),
+    data = filter(funnel, divergent),
+    size = 1.2
+  ) +
   facet_wrap(~form, scales = "free_x") +
-  scale_colour_manual(values = c("Draw" = okabe_ito[1], "Divergent transition" = "red")) +
+  scale_colour_manual(
+    values = c("Draw" = okabe_ito[1], "Divergent transition" = "red")
+  ) +
   labs(
     x = "Group 1: a[1] (centered, left) or z[1] (non-centered, right)",
     y = "log(tau)",
@@ -408,11 +479,20 @@ the default 0.8 to 0.99.
 ```{r}
 #| label: adapt-delta
 
-careful <- bayes_sample(grouped, group_data(few, centered = FALSE), adapt_delta = 0.99)
-as.data.frame(rbind(
-  "Non-centered, adapt_delta 0.8" = sampler_totals(few_fits[["Non-centered"]]),
-  "Non-centered, adapt_delta 0.99" = sampler_totals(careful)
-), check.names = FALSE)
+careful <- bayes_sample(
+  grouped,
+  group_data(few, centered = FALSE),
+  adapt_delta = 0.99
+)
+as.data.frame(
+  rbind(
+    "Non-centered, adapt_delta 0.8" = sampler_totals(few_fits[[
+      "Non-centered"
+    ]]),
+    "Non-centered, adapt_delta 0.99" = sampler_totals(careful)
+  ),
+  check.names = FALSE
+)
 ```
 
 ## The hierarchical model on all students
@@ -436,11 +516,15 @@ comparison <- lapply(names(full_fits), \(name) {
   summary <- full_summaries[[name]]
   tibble(
     Form = name,
-    `Divergent transitions` = sampler_totals(full_fits[[name]])[["Divergent transitions"]],
+    `Divergent transitions` = sampler_totals(full_fits[[name]])[[
+      "Divergent transitions"
+    ]],
     `Largest R-hat` = round(max(summary$R_hat), 4),
     `Smallest bulk ESS` = round(min(summary$ESS_bulk), 1),
     `Smallest tail ESS` = round(min(summary$ESS_tail), 1),
-    `Parameter with the smallest bulk ESS` = rownames(summary)[which.min(summary$ESS_bulk)]
+    `Parameter with the smallest bulk ESS` = rownames(summary)[which.min(
+      summary$ESS_bulk
+    )]
   )
 })
 bind_rows(comparison)
@@ -508,12 +592,26 @@ caterpillar <- tibble(
   n = as.vector(sizes[contexts])
 ) |>
   arrange(mean) |>
-  mutate(label = fct_inorder(sprintf("%s (n = %s)", context, format(n, big.mark = ","))))
+  mutate(
+    label = fct_inorder(sprintf(
+      "%s (n = %s)",
+      context,
+      format(n, big.mark = ",")
+    ))
+  )
 
 ggplot(caterpillar, aes(y = label)) +
   geom_vline(xintercept = 0, colour = "grey", linetype = "dashed") +
-  geom_segment(aes(x = q05, xend = q95), colour = okabe_ito[1], linewidth = 0.4) +
-  geom_segment(aes(x = q25, xend = q75), colour = okabe_ito[1], linewidth = 1.6) +
+  geom_segment(
+    aes(x = q05, xend = q95),
+    colour = okabe_ito[1],
+    linewidth = 0.4
+  ) +
+  geom_segment(
+    aes(x = q25, xend = q75),
+    colour = okabe_ito[1],
+    linewidth = 1.6
+  ) +
   geom_point(aes(x = mean), size = 0.9) +
   labs(
     x = "Group intercept: follow-up math points relative to the overall intercept",
@@ -533,7 +631,10 @@ ggplot(caterpillar, aes(y = label)) +
 # hierarchical model's own common intercept and slopes (posterior means), the
 # estimate a group would get with no pooling and the same reference point.
 common <- colMeans(draws(full, c("alpha", "beta[1]", "beta[2]"))[-(1:2)])
-residual <- hsls$w2_math - (common[["alpha"]] + common[["beta[1]"]] * hsls$w1_math_c + common[["beta[2]"]] * hsls$w1_ses)
+residual <- hsls$w2_math -
+  (common[["alpha"]] +
+    common[["beta[1]"]] * hsls$w1_math_c +
+    common[["beta[2]"]] * hsls$w1_ses)
 raw <- tapply(residual, hsls$context, mean)
 pooling <- mutate(caterpillar, raw = as.vector(raw[context]))
 limits <- range(c(pooling$raw, pooling$mean)) + c(-0.2, 0.2)

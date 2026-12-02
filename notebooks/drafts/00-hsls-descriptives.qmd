@@ -75,7 +75,11 @@ stopifnot(identical(raw$STU_ID, clean$student_id))
 reasons <- missing_reasons(raw, clean, data_spec)
 labels <- setNames(data_spec$label, data_spec$name)
 waves <- setNames(data_spec$wave, data_spec$name)
-sprintf("%s students, %d variables", format(nrow(clean), big.mark = ","), ncol(clean))
+sprintf(
+  "%s students, %d variables",
+  format(nrow(clean), big.mark = ","),
+  ncol(clean)
+)
 ```
 
 ## Variable overview
@@ -98,9 +102,16 @@ tibble(
   Wave = data_spec$wave,
   Type = data_spec$type,
   `Data type` = vapply(clean[data_spec$name], \(x) class(x)[1], ""),
-  `Distinct observed` = vapply(clean[data_spec$name], \(x) n_distinct(x, na.rm = TRUE), 0L),
+  `Distinct observed` = vapply(
+    clean[data_spec$name],
+    \(x) n_distinct(x, na.rm = TRUE),
+    0L
+  ),
   Observed = colSums(!is.na(clean[data_spec$name])),
-  `Missing (% of sample)` = round(colMeans(is.na(clean[data_spec$name])) * 100, 1)
+  `Missing (% of sample)` = round(
+    colMeans(is.na(clean[data_spec$name])) * 100,
+    1
+  )
 )
 ```
 
@@ -140,10 +151,20 @@ tibble(
 #| label: tbl-responses
 
 # Unweighted student counts by base-year and first follow-up student survey status
-base_year <- c("0" = "No base-year student survey", "1" = "Base-year student survey")[as.character(clean$w1_responded)]
-follow_up <- c("0" = "No first follow-up student survey", "1" = "First follow-up student survey")[as.character(clean$w2_responded)]
+base_year <- c(
+  "0" = "No base-year student survey",
+  "1" = "Base-year student survey"
+)[as.character(clean$w1_responded)]
+follow_up <- c(
+  "0" = "No first follow-up student survey",
+  "1" = "First follow-up student survey"
+)[as.character(clean$w2_responded)]
 follow_up[is.na(follow_up)] <- "Response status unknown"
-responses <- addmargins(table(base_year, follow_up), FUN = list(Total = sum), quiet = TRUE)
+responses <- addmargins(
+  table(base_year, follow_up),
+  FUN = list(Total = sum),
+  quiet = TRUE
+)
 as.data.frame.matrix(responses)
 ```
 
@@ -164,7 +185,10 @@ degrees-of-freedom adjustment).
 #| label: tbl-continuous
 
 continuous <- data_spec$name[data_spec$type == "continuous"]
-weight_for <- setNames(ifelse(waves[continuous] == "2", "w2_weight_panel", "w1_weight"), continuous)
+weight_for <- setNames(
+  ifelse(waves[continuous] == "2", "w2_weight_panel", "w1_weight"),
+  continuous
+)
 
 lapply(continuous, \(name) {
   x <- clean[[name]]
@@ -211,10 +235,18 @@ values <- clean[shown] |>
   filter(!is.na(value)) |>
   add_count(name) |>
   mutate(panel = paste0(labels[name], " (n = ", format(n, big.mark = ","), ")"))
-values$panel <- factor(values$panel, levels = unique(values$panel[order(match(values$name, shown))]))
+values$panel <- factor(
+  values$panel,
+  levels = unique(values$panel[order(match(values$name, shown))])
+)
 
 ggplot(values, aes(value)) +
-  geom_histogram(bins = 40, fill = okabe_ito[["blue"]], color = "white", linewidth = 0.2) +
+  geom_histogram(
+    bins = 40,
+    fill = okabe_ito[["blue"]],
+    color = "white",
+    linewidth = 0.2
+  ) +
   facet_wrap(~panel, scales = "free") +
   labs(
     title = "Unweighted distributions of observed continuous analysis variables",
@@ -239,9 +271,12 @@ weight (`w1_weight`) for all remaining variables.
 #| label: tbl-categorical
 
 # Survey response flags are reported in the sample table above
-categorical <- data spec |>
+categorical <- data_spec |>
   filter(type %in% c("binary", "categorical", "ordinal"), !name %in% flags)
-parent_items <- categorical$name[str_detect(categorical$nces, "^(X1PAR|X1P2|X1FAM)")]
+parent_items <- categorical$name[str_detect(
+  categorical$nces,
+  "^(X1PAR|X1P2|X1FAM)"
+)]
 
 value_label <- function(row, values) {
   if (row$derive == "applies") {
@@ -259,10 +294,16 @@ value_label <- function(row, values) {
 frequencies <- lapply(seq_len(nrow(categorical)), \(i) {
   row <- categorical[i, ]
   x <- clean[[row$name]]
-  weight <- clean[[if (row$name %in% parent_items) "w1_weight_parent" else "w1_weight"]]
+  weight <- clean[[
+    if (row$name %in% parent_items) "w1_weight_parent" else "w1_weight"
+  ]]
   counts <- table(x)
   values <- as.numeric(names(counts))
-  weighted <- tapply(weight[weight > 0 & !is.na(weight)], x[weight > 0 & !is.na(weight)], sum)
+  weighted <- tapply(
+    weight[weight > 0 & !is.na(weight)],
+    x[weight > 0 & !is.na(weight)],
+    sum
+  )
   weighted <- weighted[names(counts)]
   weighted[is.na(weighted)] <- 0
   tibble(
@@ -300,9 +341,17 @@ students in `hsls_clean`, ordered by the nonresponse percentage.
 #| label: tbl-missing-reasons
 
 order <- c("Observed", "Nonresponse", "Logical skip", "Outside the flag")
-by_reason <- t(vapply(reasons, \(column) as.vector(table(factor(column, levels = order))), integer(4)))
+by_reason <- t(vapply(
+  reasons,
+  \(column) as.vector(table(factor(column, levels = order))),
+  integer(4)
+))
 colnames(by_reason) <- order
-by_reason <- tibble(Variable = rownames(by_reason), Label = labels[rownames(by_reason)], as_tibble(by_reason))
+by_reason <- tibble(
+  Variable = rownames(by_reason),
+  Label = labels[rownames(by_reason)],
+  as_tibble(by_reason)
+)
 by_reason
 ```
 
@@ -314,7 +363,11 @@ by_reason
 missing_share <- by_reason |>
   filter(Nonresponse + `Logical skip` + `Outside the flag` > 0) |>
   mutate(Variable = fct_reorder(Variable, Nonresponse)) |>
-  pivot_longer(all_of(order[-1]), names_to = "Reason", values_to = "Students") |>
+  pivot_longer(
+    all_of(order[-1]),
+    names_to = "Reason",
+    values_to = "Students"
+  ) |>
   mutate(
     Percent = Students / nrow(clean) * 100,
     Reason = factor(Reason, levels = rev(order[-1]))
@@ -323,7 +376,11 @@ missing_share <- by_reason |>
 ggplot(missing_share, aes(Percent, Variable, fill = Reason)) +
   geom_col(width = 0.8) +
   scale_fill_manual(
-    values = c(Nonresponse = okabe_ito[["blue"]], `Logical skip` = okabe_ito[["orange"]], `Outside the flag` = okabe_ito[["green"]]),
+    values = c(
+      Nonresponse = okabe_ito[["blue"]],
+      `Logical skip` = okabe_ito[["orange"]],
+      `Outside the flag` = okabe_ito[["green"]]
+    ),
     breaks = order[-1]
   ) +
   labs(
@@ -332,7 +389,11 @@ ggplot(missing_share, aes(Percent, Variable, fill = Reason)) +
     y = NULL,
     fill = "Reason"
   ) +
-  theme(legend.position = "inside", legend.position.inside = c(0.98, 0.02), legend.justification = c(1, 0))
+  theme(
+    legend.position = "inside",
+    legend.position.inside = c(0.98, 0.02),
+    legend.justification = c(1, 0)
+  )
 ```
 
 ## Joint missingness patterns
@@ -373,11 +434,14 @@ head(patterns, 15)
 complete <- sum(!apply(missing, 1, any))
 cat(sprintf(
   "%s students (%.1f%%, unweighted) have observed values on all %d analysis variables.\n",
-  format(complete, big.mark = ","), complete / nrow(clean) * 100, length(analysis)
+  format(complete, big.mark = ","),
+  complete / nrow(clean) * 100,
+  length(analysis)
 ))
 cat(sprintf(
   "There are %d distinct missingness patterns; the 15 most frequent patterns cover %.1f%% of all students.\n",
-  nrow(patterns), sum(head(patterns$Students, 15)) / nrow(clean) * 100
+  nrow(patterns),
+  sum(head(patterns$Students, 15)) / nrow(clean) * 100
 ))
 ```
 
@@ -397,14 +461,25 @@ unweighted percentage who are also missing the column variable.
 #| label: tbl-missing-by-response
 
 share_missing <- function(flag) {
-  group <- ifelse(is.na(clean[[flag]]), "Unknown", ifelse(clean[[flag]] == 1, "Yes", "No"))
+  group <- ifelse(
+    is.na(clean[[flag]]),
+    "Unknown",
+    ifelse(clean[[flag]] == 1, "Yes", "No")
+  )
   groups <- sort(unique(group))
-  table <- vapply(groups, \(g) round(colMeans(missing[group == g, , drop = FALSE]) * 100, 1), numeric(length(analysis)))
+  table <- vapply(
+    groups,
+    \(g) round(colMeans(missing[group == g, , drop = FALSE]) * 100, 1),
+    numeric(length(analysis))
+  )
   colnames(table) <- paste(flag, "=", groups)
   table
 }
 
-tibble(Variable = analysis, as_tibble(do.call(cbind, lapply(flags, share_missing))))
+tibble(
+  Variable = analysis,
+  as_tibble(do.call(cbind, lapply(flags, share_missing)))
+)
 ```
 
 ```{r}
@@ -421,7 +496,11 @@ cells <- as.data.frame(as.table(conditional), responseName = "Percent") |>
 
 ggplot(cells, aes(`Also missing`, Missing, fill = Percent)) +
   geom_tile() +
-  geom_text(aes(label = sprintf("%.0f", Percent), color = Percent > 60), size = 3, show.legend = FALSE) +
+  geom_text(
+    aes(label = sprintf("%.0f", Percent), color = Percent > 60),
+    size = 3,
+    show.legend = FALSE
+  ) +
   scale_fill_viridis_c(limits = c(0, 100)) +
   scale_color_manual(values = c(`TRUE` = "black", `FALSE` = "white")) +
   labs(
@@ -430,7 +509,10 @@ ggplot(cells, aes(`Also missing`, Missing, fill = Percent)) +
     y = "Row variable missing",
     fill = "Conditional missing (%)"
   ) +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1), panel.grid = element_blank())
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    panel.grid = element_blank()
+  )
 ```
 
 ## Covariate differences between observed and missing cases
@@ -483,7 +565,10 @@ compare <- function(missing_on, covariates) {
   table
 }
 
-compare("w2_math", c("w1_math", "w1_ses", "w1_math_efficacy", "w1_female", "w1_parents_edu"))
+compare(
+  "w2_math",
+  c("w1_math", "w1_ses", "w1_math_efficacy", "w1_female", "w1_parents_edu")
+)
 compare("w1_parents_edu", c("w1_math", "w1_math_efficacy", "w1_female"))
 ```
 
@@ -495,7 +580,11 @@ compare("w1_parents_edu", c("w1_math", "w1_math_efficacy", "w1_female"))
 scores <- tibble(
   w1_math = clean$w1_math,
   group = factor(
-    ifelse(is.na(clean$w2_math), "First follow-up math missing", "First follow-up math observed"),
+    ifelse(
+      is.na(clean$w2_math),
+      "First follow-up math missing",
+      "First follow-up math observed"
+    ),
     levels = c("First follow-up math observed", "First follow-up math missing")
   )
 ) |>
@@ -528,7 +617,14 @@ both scores observed.
 ```{r}
 #| label: tbl-correlations
 
-related <- c("w1_math", "w2_math", "w1_math_efficacy", "w1_ses", "w1_parents_edu", "w1_family_income")
+related <- c(
+  "w1_math",
+  "w2_math",
+  "w1_math_efficacy",
+  "w1_ses",
+  "w1_parents_edu",
+  "w1_family_income"
+)
 as.data.frame(round(cor(clean[related], use = "pairwise.complete.obs"), 2))
 observed <- !is.na(clean[related])
 as.data.frame(crossprod(observed))
@@ -547,7 +643,11 @@ ggplot(pair, aes(w1_math, w2_math)) +
   geom_bin_2d(bins = 45) +
   scale_fill_viridis_c() +
   labs(
-    title = paste0("Base-year and first follow-up math scores (n = ", format(nrow(pair), big.mark = ","), ", unweighted)"),
+    title = paste0(
+      "Base-year and first follow-up math scores (n = ",
+      format(nrow(pair), big.mark = ","),
+      ", unweighted)"
+    ),
     x = labels[["w1_math"]],
     y = labels[["w2_math"]],
     fill = "Students"
