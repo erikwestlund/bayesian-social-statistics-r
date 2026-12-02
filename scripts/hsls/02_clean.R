@@ -69,4 +69,9 @@ for (i in seq_len(nrow(data_spec))) {
 }
 
 data_save(clean, "inputs/final/hsls_clean.csv")
-message(format(nrow(clean), big.mark = ","), " students, ", ncol(clean), " variables")
+message(
+  format(nrow(clean), big.mark = ","),
+  " students, ",
+  ncol(clean),
+  " variables"
+)
